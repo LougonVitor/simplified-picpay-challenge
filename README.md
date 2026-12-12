@@ -1,10 +1,10 @@
-# 💸 simplified-picpay-challange
+# 💸 simplified-picpay-challenge
 
 A backend project developed as a **challenge proposed by PicPay**, with several improvements and enhancements.  
 In this project, I implemented **JUnit tests**, **validations**, **exception handling**, **DDD with bounded contexts**, and a **layered architecture**.
 
 This is a **Java and Spring Boot API** designed to manage **user CRUD operations** and **financial transactions** between users.  
-It also includes **Docker** containerization, **H2Database** as the cache database, and **CI/CD integration** for continuous deployment. 🚀
+It also includes a **Docker Compose** setup for PostgreSQL and **H2Database** as an in-memory database for development. 🚀
 
 ___It’s worth mentioning that this is a backend-only project built entirely with Java and Spring Boot.___
 
@@ -19,7 +19,6 @@ ___It’s worth mentioning that this is a backend-only project built entirely wi
 - **JUnit** 🧪
 - **Mockito** 🎭
 - **DDD (Domain-Driven Design)** 🏛️
-- **CI/CD** ⚙️
 
 ---
 
@@ -32,19 +31,44 @@ ___It’s worth mentioning that this is a backend-only project built entirely wi
 
 ---
 
+## 🔄 Transaction Flow
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant T as TransactionController
+    participant S as TransactionService
+    participant U as UserService
+    participant A as External authorizer
+    participant N as NotificationService
+    C->>T: POST /transactions
+    T->>S: createTransaction(dto)
+    S->>U: find sender and receiver
+    S->>U: validateTransaction (merchants can't send, balance check)
+    S->>A: isAuthorized(sender, amount)
+    A-->>S: authorized
+    S->>S: debit sender, credit receiver, save transaction
+    S->>N: notify sender and receiver
+    S-->>C: 201 Created + transaction data
+```
+
+---
+
 ## 🧱 Project Structure
 
 ```
-picpay-challenge-api/
-│
-├── src/
-│   ├── main/
-│   │   ├── java/          # Source code
-│   │   └── resources/     # application.properties
-│   └── test/              # JUnit tests
-│
-├── Dockerfile
-├── docker-compose.yml
+picpay-api/
+├── src/main/java/br/com/simplifiedpicpay/
+│   ├── user/            # Bounded context: users (controller, service, domain, repository, DTOs)
+│   ├── transaction/     # Bounded context: transactions
+│   │   ├── application/ports/          # Authorization port
+│   │   └── infrastructure/adapter/     # External authorization adapter
+│   ├── notification/    # Notification service
+│   ├── advice/          # Global exception handler
+│   ├── common/          # Shared DTOs
+│   └── config/          # App configuration
+├── src/test/java/       # JUnit + Mockito tests (services and repository)
+├── docker-compose.yml   # PostgreSQL container
 └── pom.xml
 ```
 
@@ -76,17 +100,19 @@ spring.h2.console.enabled=true
 
 ## 📦 Docker Setup
 
-To build and run the containerized environment:
+To start the PostgreSQL container and run the API:
 
 ```sh
-docker-compose up --build
+cd picpay-api
+docker-compose up -d
+./mvnw spring-boot:run
 ```
 
 ---
 
 ## 🧾 Example Request
 
-**POST /transaction**
+**POST /transactions**
 
 **Body:**
 ```json
